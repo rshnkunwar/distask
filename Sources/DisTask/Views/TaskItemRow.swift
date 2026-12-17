@@ -9,6 +9,7 @@ public struct TaskItemRow: View {
     @State private var editTitle: String = ""
     @State private var editNotes: String = ""
     @State private var editPriority: Priority = .medium
+    @FocusState private var isEditTitleFocused: Bool
 
     public init(taskStore: TaskStore, task: TaskItem) {
         self.taskStore = taskStore
@@ -30,6 +31,11 @@ public struct TaskItemRow: View {
             .buttonStyle(.plain)
             .padding(.top, 2)
 
+            if isEditing {
+                // Inline editor: stays inside the menu bar window so keyboard
+                // focus is never handed to a separate popover window.
+                inlineEditor
+            } else {
             // Content
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -84,8 +90,7 @@ public struct TaskItemRow: View {
             }
 
             // Hover Action Buttons
-            // Keep buttons mounted while editing so the anchored popover stays open
-            if isHovered || isEditing {
+            if isHovered {
                 HStack(spacing: 4) {
                     if task.isPushed {
                         Button {
@@ -107,6 +112,7 @@ public struct TaskItemRow: View {
                         editNotes = task.notes
                         editPriority = task.priority
                         isEditing = true
+                        isEditTitleFocused = true
                     } label: {
                         Image(systemName: "pencil")
                             .font(.system(size: 11))
@@ -114,9 +120,7 @@ public struct TaskItemRow: View {
                             .padding(4)
                     }
                     .buttonStyle(.plain)
-                    .popover(isPresented: $isEditing, arrowEdge: .trailing) {
-                        editPopoverView
-                    }
+                    .help("Edit task")
 
                     Button {
                         withAnimation {
@@ -131,6 +135,7 @@ public struct TaskItemRow: View {
                     .buttonStyle(.plain)
                 }
                 .transition(.opacity)
+            }
             }
         }
         .padding(.horizontal, 10)
@@ -160,16 +165,16 @@ public struct TaskItemRow: View {
         .cornerRadius(4)
     }
 
-    private var editPopoverView: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Edit Task")
-                .font(.system(size: 12, weight: .bold))
-
+    private var inlineEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
             TextField("Task title", text: $editTitle)
                 .textFieldStyle(.roundedBorder)
+                .focused($isEditTitleFocused)
+                .onSubmit { saveEdit() }
 
             TextField("Notes (optional)", text: $editNotes)
                 .textFieldStyle(.roundedBorder)
+                .onSubmit { saveEdit() }
 
             Picker("Priority", selection: $editPriority) {
                 ForEach(Priority.allCases) { p in
@@ -184,23 +189,30 @@ public struct TaskItemRow: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(.secondary)
+                .keyboardShortcut(.cancelAction)
 
                 Spacer()
 
                 Button("Save") {
-                    taskStore.updateTask(
-                        id: task.id,
-                        title: editTitle,
-                        notes: editNotes,
-                        priority: editPriority
-                    )
-                    isEditing = false
+                    saveEdit()
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(12)
-        .frame(width: 260)
+        .font(.system(size: 12))
+    }
+
+    private func saveEdit() {
+        guard !editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        taskStore.updateTask(
+            id: task.id,
+            title: editTitle,
+            notes: editNotes,
+            priority: editPriority
+        )
+        isEditing = false
     }
 
     private func timeString(_ date: Date) -> String {
