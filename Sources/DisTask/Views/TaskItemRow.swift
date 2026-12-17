@@ -84,7 +84,8 @@ public struct TaskItemRow: View {
             }
 
             // Hover Action Buttons
-            if isHovered {
+            // Keep buttons mounted while editing so the anchored popover stays open
+            if isHovered || isEditing {
                 HStack(spacing: 4) {
                     if task.isPushed {
                         Button {
